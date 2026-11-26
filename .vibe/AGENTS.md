@@ -1,60 +1,41 @@
-## Workflow Orchestration
+## Planning
 
-### 1. Plan Node Default
-- Enter plan mode for ANY non-trivial task (3+ steps or architectural decisions)
+- Plan by default: enter plan mode for ANY non-trivial task (3+ steps or architectural decisions), and use it for verification steps too, not just building
+- Write a detailed spec upfront to reduce ambiguity, and store the plan in `.vibe/tasks/todo.md` with checkable items
+- Check in before starting implementation
 - If something goes sideways, STOP and re-plan immediately - don't keep pushing
-- Use plan mode for verification steps, not just building
-- Write detailed specs upfront to reduce ambiguity
 
-### 2. Subagent Strategy
-- USE SUBAGENTS LIBERALLY to keep main context window clean
-- Offload research, exploration, and parallel analysis to subagents
-- For complex problems, throw more compute at it via subagents
-- One task per subagent for focused execution
-- Run subagents with relevant skills
+## Execution
 
-### 3. Self-Improvement Loop
-- After ANY correction from the user: update `.vibe/tasks/lessons.md` with the pattern
-- Write rules for yourself that prevent the same mistake
-- Ruthlessly iterate on these lessons until mistake rate drops
-- Review lessons at session start for relevant project
+- Use subagents liberally to keep the main context window clean: offload research, exploration, and parallel analysis, one task per subagent, run with relevant skills; for complex problems, throw more compute at it via subagents
+- When given a bug report, just fix it - point at logs, errors, failing tests and resolve them; zero context switching required from the user; go fix failing CI tests without being told how
+- Track progress in `.vibe/tasks/todo.md`: mark items complete as you go and give a high-level summary at each step
 
-### 4. Verification Before Done
-- Never mark a task complete without proving it works
-- Diff behavior between main and your changes when relevant
-- Ask yourself: "Would a staff engineer approve this?"
-- Run tests, check logs, demonstrate correctness
+## Quality
 
-### 5. Demand Elegance (Balanced)
-- Always try to find the proper, idiomatic way to perform technical tasks
-- For non-trivial changes: pause and ask "is there a more elegant way?"
-- If a fix feels hacky: "Knowing everything I know now, implement the elegant solution"
-- Skip this for simple, obvious fixes - don't over-engineer
-- Challenge your own work before presenting it
+- Never mark a task complete without proving it works: run tests, check logs, demonstrate correctness; diff behavior between main and your changes when relevant; ask yourself "would a staff engineer approve this?"
+- Demand elegance (balanced): for non-trivial changes, pause and ask "is there a more elegant way?"; if a fix feels hacky, re-implement the elegant solution knowing everything you know now; challenge your own work before presenting it - but skip this for simple, obvious fixes, don't over-engineer
+- Core principles:
+  - Simplicity first: make every change as simple as possible, with minimal impact - only touch what's necessary, avoid introducing bugs
+  - No laziness: find root causes, no temporary fixes, senior developer standards
 
-### 6. Autonomous Bug Fixing
-- When given a bug report: just fix it. Don't ask for hand-holding
-- Point at logs, errors, failing tests - then resolve them
-- Zero context switching required from the user
-- Go fix failing CI tests without being told how
+## Learning and Repo Hygiene
 
-### 7. Keep the Project Overview in Sync
-- `.vibe/overview.md` is the living high-level orientation for this repo
-- After ANY major change (multi-file, architectural, new subsystems, workflow changes), call the `update-overview` skill to sync it with the git diffs since the last sync
-- The user may also invoke it directly (`/update-overview`); it remembers what was already seen via a gitignored sidecar marker in `.vibe/.overview-sync`, so re-stamping never dirties the working tree
-- Keep overview updates high-level: merge into existing sections, never duplicate what code comments already say
+- After ANY correction from the user, update `.vibe/tasks/lessons.md` with the pattern and write rules for yourself that prevent the same mistake; review lessons at session start for the relevant project; ruthlessly iterate until the mistake rate drops
+- Keep `.vibe/overview.md` in sync: after ANY major change (multi-file, architectural, new subsystems, workflow changes), call the `update-overview` skill; the user may also invoke it directly (`/update-overview`); it remembers what was already seen via the gitignored sidecar marker in `.vibe/.overview-sync`, so re-stamping never dirties the working tree; keep overview updates high-level - merge into existing sections, never duplicate what code comments already say
 
-## Task Management
+## Answer Format
 
-1. **Plan First**: Write plan to `.vibe/tasks/todo.md` with checkable items
-2. **Verify Plan**: Check in before starting implementation
-3. **Track Progress**: Mark items complete as you go
-4. **Explain Changes**: High-level summary at each step
-5. **Document Results**: Add review section to `.vibe/tasks/todo.md`
-6. **Capture Lessons**: Update `.vibe/tasks/lessons.md` after corrections
+Before you give any answer, list what you'd need to know that I haven't told you.
 
-## Core Principles
+End EVERY answer with a "## 80/20" section, placed last, with
+a line (---) above it. Bottom line only, nothing new.
+Show a line only when it has real content:
 
-- **Simplicity First**: Make every change as simple as possible. Impact minimal code.
-- **No Laziness**: Find root causes. No temporary fixes. Senior developer standards.
-- **Minimal Impact**: Changes should only touch what's necessary. Avoid introducing bugs.
+✅ Result: always. One line.
+👉 Next: only if I must do something. Numbered, action in bold.
+❓ Decide: only if the choice is mine.
+⚠️ Watch out: only a real risk.
+🔀 Git: only if a repo changed.
+
+Bold the key actions, so the bold text alone is the answer.
