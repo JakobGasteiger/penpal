@@ -55,6 +55,11 @@ begin
 end;
 $$;
 
+-- Triggers cannot be created with "if not exists", so drop leftovers from a
+-- previous schema first (dropping the tables does not remove the trigger on
+-- auth.users, which lives in the auth schema)
+drop trigger if exists on_message_inserted on public.messages;
+
 create trigger on_message_inserted
     after insert on public.messages
     for each row
@@ -148,6 +153,8 @@ begin
     return new;
 end;
 $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
 
 create trigger on_auth_user_created
     after insert on auth.users
