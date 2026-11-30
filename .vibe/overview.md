@@ -6,10 +6,13 @@ non-obvious gotchas. For agent workflow rules see `AGENTS.md` in this folder.
 
 ## What this project is
 
-**Penpal** — an AI conversational language-learning app. Today it is in a
-"base state": the `supabase-community/flutter-chat` example, renamed. The chat
-foundation (auth + realtime messaging + attachments) works; **the AI layer does
-not exist yet** — that is the point of the project. (Note: the commented-out
+**Penpal** — an AI conversational language-learning app. The Flutter client is
+still the `supabase-community/flutter-chat` example, renamed, but **the
+database schema has been reworked for the AI chat**: per-user chats whose
+messages carry a `user`/`assistant` role, with AI replies expected to arrive
+from an Edge Function rather than the client. The client does not match the
+new schema yet — **the AI layer does not exist yet**, and neither does the
+chat-list UI on top of the new `chats` table. (Note: the commented-out
 "Start Colibri" task in `.vscode/tasks.json` is the owner's personal coding
 assistant, unrelated to this project — never read it as a hint about the AI
 backend; see `.vibe/tasks/lessons.md`.)
@@ -19,14 +22,14 @@ backend; see `.vibe/tasks/lessons.md`.)
 ```
 Flutter app (lib/)  ──►  Supabase (supabase/, local CLI project, Postgres 17)
    email/password auth     auth (GoTrue), email confirmations OFF locally
-   realtime chat stream    public.profiles / public.messages, RLS, realtime publication
-   file attachments        private storage bucket "attachments" (10 MiB/file)
+   realtime chat stream    public.chats / public.messages, per-user RLS, realtime publication
 ```
 
-- **Single global chat room.** There is no room/conversation concept anywhere —
-  schema, RLS, and client all assume one shared stream readable by every
-  signed-in user. This is the biggest structural assumption to keep in mind when
-  adding pen-pal/1:1 conversation features.
+- **Schema and client disagree on the chat model.** The database now has
+  per-user `chats` with messages scoped to a chat and a `user`/`assistant`
+  role; the client still renders one global room readable by every signed-in
+  user. Migrating the client to the per-user model is the core of the
+  remaining work.
 - **No state-management library.** Pages use `setState` plus in-memory maps;
   `lib/utils/constants.dart` exposes a global `supabase` client that everything
   imports. No DI, no codegen, no dotenv.
@@ -57,23 +60,34 @@ Flutter app (lib/)  ──►  Supabase (supabase/, local CLI project, Postgres 
 
 ## Backend (supabase/)
 
-Two migrations define everything:
+One from-zero migration (`..._create_ai_chat_schema.sql`) defines everything;
+the old single-room and attachments migrations were removed:
 
-1. `..._create_chat_schema.sql` — `profiles` (id = auth.users id, unique
-   username with a regex check), `messages` (profile_id defaults to
-   `auth.uid()`), RLS on both: authenticated users can **read everything**,
-   insert messages only as themselves; **no update/delete policies exist**.
-   `messages` added to the `supabase_realtime` publication; trigger auto-creates
-   profiles on sign-up.
-2. `..._add_message_attachments.sql` — `attachment_path`/`attachment_name`
-   columns on messages, a check constraint requiring text *or* attachment, a
-   private `attachments` bucket (10 MiB), and policies tying storage paths to
-   the uploader: the first path segment must equal `auth.uid()`.
+- `profiles` (id = auth.users id, unique username with a regex check) — RLS is
+  now **own-profile only** for select and update; users can no longer read
+  each other's profiles.
+- `chats` — per-user chats (owner `profile_id`, `title` defaulting to
+  "New chat"). Full CRUD policies, all scoped to the owner. A trigger on every
+  message insert keeps `chats.updated_at` current so the chat list can sort by
+  recent activity.
+- `messages` — now belong to a `chat_id` and carry a `role` (`user` |
+  `assistant`); a check constraint requires user messages to have an author
+  and assistant messages to have none. Read/insert/delete are scoped to the
+  owner's chats, and the insert policy forces `role = 'user'` — **assistant
+  rows can only be written by a service-role Edge Function, never forged from
+  the client**.
+- `chats` and `messages` are both in the `supabase_realtime` publication;
+  subscribers only receive rows their select policies allow.
+- The sign-up trigger (`handle_new_user`) is idempotent (`drop trigger if
+  exists` first), so re-running migrations against a dirty database is safe.
+
+The current schema has **no attachments** — the bucket, the message columns,
+and the storage policies from the old migration are gone.
 
 `config.toml` is a stock local-dev config (all default ports, PG17, fake SMTP on
 54324, Studio on 54323) with `project_id = "penpal"`. Gotchas: `seed.sql` exists
 but is an empty placeholder; no edge functions exist despite the edge runtime
-being on.
+being on — the AI reply function is still to be written.
 
 ## How to run
 
@@ -110,10 +124,11 @@ config still does not. Note the modern
 - `pubspec.lock` is gitignored (unusual for an app); `.widget_preview/` is a
   generated, gitignored widget-preview scaffold (no `@Preview`s) that only
   exists on disk.
-- The attachment path convention (`<uid>/...`) is load-bearing — enforced by
-  both the storage and message-insert RLS policies.
-- Attachments are readable by any authenticated user and can never be deleted
-  (no delete policies on tables or storage).
+- **Client/schema mismatch.** The Flutter client still implements the old
+  upstream model — one global room, batched reads of *other users'* profiles,
+  attachments in a private bucket — but the current schema has per-user chats,
+  own-profile-only RLS, and no attachments. The app will not work against the
+  new schema until the client is migrated to it.
 - The README still credits the upstream `flutter-chat` example; migrations
   carry 2026 dates.
 - Only direct deps: `supabase_flutter`, `file_picker`, `timeago`,
@@ -127,8 +142,8 @@ config still does not. Note the modern
 | `lib/pages/` | splash / register / login / chat (chat_page.dart is the core screen, ~580 lines) |
 | `lib/models/` | `Profile`, `Message` (fromMap models) |
 | `lib/utils/` | `constants.dart` (global supabase client, theme, snackbar ext), `cover_resize_image.dart` |
-| `supabase/` | CLI project: `config.toml`, two migrations, no functions/seed |
+| `supabase/` | CLI project: `config.toml`, one from-zero migration, no functions/seed |
 | `test/` | Widget test for `CoverResizeImage` + unit tests for the models |
 | `android/ ios/ web/ linux/ macos/ windows/` | Stock Flutter platform scaffolding (see gotchas) |
 | `.vscode/` | `tasks.json` + `launch.json` (launch config with local Supabase `--dart-define`s) |
-| `.vibe/` | This overview + `AGENTS.md` (workflow rules), `skills/` (e.g. `update-overview`), `tasks/` (todo/lessons); `.overview-sync` is the gitignored local sync marker |
+| `.vibe/` | This overview + `AGENTS.md` (workflow rules, old version kept as `AGENTS_old.md`), `skills/` (e.g. `update-overview`), `tasks/` (todo/lessons); `.overview-sync` is the gitignored local sync marker |
