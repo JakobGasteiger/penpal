@@ -1,39 +1,37 @@
-const _imageExtensions = {'gif', 'jpeg', 'jpg', 'png', 'webp'};
-
 class Message({
   /// ID of the message
   required final String id,
 
-  /// ID of the user who posted the message
-  required final String profileId,
+  /// ID of the chat the message belongs to
+  required final String chatId,
+
+  /// Who sent the message: 'user' or 'assistant'
+  required final String role,
+
+  /// ID of the user who posted the message, null for assistant messages
+  required final String? profileId,
 
   /// Text content of the message
   required final String content,
 
-  /// Path of the attached file in the attachments bucket
-  required final String? attachmentPath,
-
-  /// Original file name of the attached file
-  required final String? attachmentName,
-
   /// Date and time when the message was created
   required final DateTime createdAt,
 
-  /// Whether the message is sent by the user or not.
+  /// Whether the message was sent by the current user
   required final bool isMine,
 }) {
   new fromMap({required Map<String, dynamic> map, required String myUserId})
     : this(
         id: map['id'],
+        chatId: map['chat_id'],
+        role: map['role'] ?? 'user',
         profileId: map['profile_id'],
         content: map['content'],
-        attachmentPath: map['attachment_path'],
-        attachmentName: map['attachment_name'],
         createdAt: DateTime.parse(map['created_at']),
-        isMine: myUserId == map['profile_id'],
+        isMine:
+            map['role'] == 'user' && map['profile_id'] == myUserId,
       );
 
-  /// Whether the attached file can be shown as an image
-  bool get hasImageAttachment =>
-      _imageExtensions.contains(attachmentPath?.split('.').last.toLowerCase());
+  /// Whether the message was sent by the AI assistant
+  bool get isAssistant => role == 'assistant';
 }

@@ -1,27 +1,32 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:penpal/models/message.dart';
-import 'package:penpal/models/profile.dart';
 import 'package:penpal/utils/constants.dart';
-import 'package:penpal/utils/cover_resize_image.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timeago/timeago.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-const _maxAttachmentBytes = 10 * 1024 * 1024;
-const _signedUrlLifetime = Duration(hours: 1);
-const _imageSize = 200.0;
-
-/// Page to chat with someone.
+/// Page to chat with the AI assistant within a single chat.
 ///
 /// Displays chat bubbles as a ListView and TextField to enter new chat.
-class const ChatPage({super.key}) extends StatefulWidget {
-  static Route<void> route() {
-    return MaterialPageRoute(builder: (context) => const ChatPage());
+class ChatPage extends StatefulWidget {
+  const ChatPage({super.key, required this.chatId, required this.chatTitle});
+
+  static Route<void> route({
+    required String chatId,
+    required String chatTitle,
+  }) {
+    return MaterialPageRoute(
+      builder: (context) => ChatPage(chatId: chatId, chatTitle: chatTitle),
+    );
   }
+
+  /// ID of the chat shown on this page
+  final String chatId;
+
+  /// Title of the chat, shown in the app bar
+  final String chatTitle;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -31,10 +36,6 @@ class _ChatPageState extends State<ChatPage> {
   static const _pageSize = 20;
 
   final Map<String, Message> _messages = {};
-  final Map<String, Profile> _profiles = {};
-  final Set<String> _requestedProfileIds = {};
-  final Map<String, ({Future<String> url, DateTime expiresAt})> _signedUrls =
-      {};
 
   /// The loaded messages, newest first.
   List<Message> _sortedMessages = [];
@@ -58,6 +59,7 @@ class _ChatPageState extends State<ChatPage> {
     _subscription = supabase
         .from(messagesTable)
         .stream(primaryKey: ['id'])
+        .eq('chat_id', widget.chatId)
         .order('created_at')
         .limit(_pageSize)
         .map(
@@ -112,7 +114,6 @@ class _ChatPageState extends State<ChatPage> {
     _messageIndexes = {
       for (final (index, message) in _sortedMessages.indexed) message.id: index,
     };
-    unawaited(_loadProfiles(messages));
   }
 
   /// Loads the page before the oldest loaded message once the list is
@@ -153,6 +154,7 @@ class _ChatPageState extends State<ChatPage> {
       final data = await supabase
           .from(messagesTable)
           .select()
+          .eq('chat_id', widget.chatId)
           .or(
             'created_at.lt.$createdAt,'
             'and(created_at.eq.$createdAt,id.not.in.($loadedAtOldest))',
@@ -184,58 +186,11 @@ class _ChatPageState extends State<ChatPage> {
     unawaited(_loadOlderMessages());
   }
 
-  /// Fetches the profiles of the senders of [messages] that are not loaded
-  /// or requested yet, in a single request.
-  Future<void> _loadProfiles(List<Message> messages) async {
-    final profileIds = {
-      for (final message in messages) message.profileId,
-    }.difference(_requestedProfileIds);
-    if (profileIds.isEmpty) {
-      return;
-    }
-    _requestedProfileIds.addAll(profileIds);
-    try {
-      final data = await supabase
-          .from(profilesTable)
-          .select()
-          .inFilter('id', profileIds.toList());
-      if (!mounted) return;
-      setState(() {
-        for (final map in data) {
-          final profile = Profile.fromMap(map);
-          _profiles[profile.id] = profile;
-        }
-      });
-    } catch (_) {
-      _requestedProfileIds.removeAll(profileIds);
-    }
-  }
-
-  /// A signed URL for the attachment at [path], reused until shortly before
-  /// it expires so that the image cache can hit.
-  Future<String> _signedUrlFor(String path) {
-    final cached = _signedUrls[path];
-    if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
-      return cached.url;
-    }
-    final url = supabase.storage
-        .from(attachmentsBucket)
-        .createSignedUrl(path, _signedUrlLifetime.inSeconds);
-    _signedUrls[path] = (
-      url: url,
-      expiresAt: DateTime.now().add(
-        _signedUrlLifetime - const Duration(minutes: 5),
-      ),
-    );
-    url.then<void>((_) {}, onError: (_) => _signedUrls.remove(path)).ignore();
-    return url;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chat'),
+        title: Text(widget.chatTitle),
         actions: [
           IconButton(
             tooltip: 'Sign out',
@@ -259,22 +214,18 @@ class _ChatPageState extends State<ChatPage> {
           children: [
             Expanded(
               child: _messages.isEmpty
-                  ? const Center(
-                      child: Text('Start your conversation now :)'),
-                    )
+                  ? const Center(child: Text('Start your conversation now :)'))
                   : _MessageList(
                       messages: _sortedMessages,
                       messageIndexes: _messageIndexes,
-                      profiles: _profiles,
                       hasOlderMessages: _hasOlderMessages,
                       onRetryOlderMessages: _hasOlderMessagesError
                           ? _retryOlderMessages
                           : null,
                       scrollController: _scrollController,
-                      signedUrlFor: _signedUrlFor,
                     ),
             ),
-            const _MessageBar(),
+            _MessageBar(chatId: widget.chatId),
           ],
         ),
       },
@@ -285,11 +236,9 @@ class _ChatPageState extends State<ChatPage> {
 class const _MessageList({
   required final List<Message> messages,
   required final Map<String, int> messageIndexes,
-  required final Map<String, Profile> profiles,
   required final bool hasOlderMessages,
   required final VoidCallback? onRetryOlderMessages,
   required final ScrollController scrollController,
-  required final Future<String> Function(String path) signedUrlFor,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -317,29 +266,25 @@ class const _MessageList({
           );
         }
         final message = messages[index];
-        final attachmentPath = message.attachmentPath;
-        return _ChatBubble(
-          key: ValueKey(message.id),
-          message: message,
-          profile: profiles[message.profileId],
-          attachmentUrl: attachmentPath == null
-              ? null
-              : signedUrlFor(attachmentPath),
-        );
+        return _ChatBubble(key: ValueKey(message.id), message: message);
       },
     );
   }
 }
 
 /// Set of widget that contains TextField and Button to submit message
-class const _MessageBar() extends StatefulWidget {
+class _MessageBar extends StatefulWidget {
+  const _MessageBar({required this.chatId});
+
+  /// ID of the chat the submitted messages belong to
+  final String chatId;
+
   @override
   State<_MessageBar> createState() => _MessageBarState();
 }
 
 class _MessageBarState extends State<_MessageBar> {
   final _textController = TextEditingController();
-  var _isUploading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -350,13 +295,6 @@ class _MessageBarState extends State<_MessageBar> {
           padding: const .all(8),
           child: Row(
             children: [
-              IconButton(
-                tooltip: 'Attach a file',
-                icon: _isUploading
-                    ? const SizedBox.square(dimension: 24, child: preloader)
-                    : const Icon(Icons.attach_file),
-                onPressed: _isUploading ? null : _sendAttachment,
-              ),
               Expanded(
                 child: TextFormField(
                   keyboardType: .text,
@@ -397,6 +335,8 @@ class _MessageBarState extends State<_MessageBar> {
     _textController.clear();
     try {
       await supabase.from(messagesTable).insert({
+        'chat_id': widget.chatId,
+        'role': 'user',
         'profile_id': myUserId,
         'content': text,
       });
@@ -406,71 +346,17 @@ class _MessageBarState extends State<_MessageBar> {
     } catch (_) {
       if (!mounted) return;
       context.showErrorSnackBar(message: unexpectedErrorMessage);
-    }
-  }
-
-  Future<void> _sendAttachment() async {
-    final file = await FilePicker.pickFile();
-    if (file == null || !mounted) {
-      return;
-    }
-    final length = file.lengthSync() ?? await file.length();
-    if (length == null || length > _maxAttachmentBytes) {
-      if (!mounted) return;
-      context.showErrorSnackBar(message: 'Files can be at most 10 MiB.');
-      return;
-    }
-    setState(() => _isUploading = true);
-    final myUserId = supabase.auth.currentUser!.id;
-    final extension = file.extension;
-    final path = [
-      '$myUserId/${DateTime.now().microsecondsSinceEpoch}',
-      ?extension,
-    ].join('.');
-    final text = _textController.text;
-    try {
-      await supabase.storage
-          .from(attachmentsBucket)
-          .uploadBinary(path, await file.readAsBytes());
-      await supabase.from(messagesTable).insert({
-        'profile_id': myUserId,
-        'content': text,
-        'attachment_path': path,
-        'attachment_name': file.name,
-      });
-      _textController.clear();
-    } on StorageException catch (error) {
-      if (!mounted) return;
-      context.showErrorSnackBar(message: error.message);
-    } on PostgrestException catch (error) {
-      if (!mounted) return;
-      context.showErrorSnackBar(message: error.message);
-    } catch (_) {
-      if (!mounted) return;
-      context.showErrorSnackBar(message: unexpectedErrorMessage);
-    } finally {
-      if (mounted) {
-        setState(() => _isUploading = false);
-      }
     }
   }
 }
 
-class const _ChatBubble({
-  super.key,
-  required final Message message,
-  required final Profile? profile,
-  required final Future<String>? attachmentUrl,
-}) extends StatelessWidget {
+class const _ChatBubble({super.key, required final Message message})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chatContents = <Widget>[
-      if (!message.isMine)
-        CircleAvatar(
-          child: profile == null
-              ? preloader
-              : Text(profile!.username.substring(0, 2)),
-        ),
+      if (message.isAssistant)
+        const CircleAvatar(child: Icon(Icons.smart_toy)),
       const SizedBox(width: 12),
       Flexible(
         child: Container(
@@ -486,8 +372,6 @@ class const _ChatBubble({
             mainAxisSize: .min,
             spacing: 8,
             children: [
-              if (attachmentUrl case final url?)
-                _Attachment(message: message, url: url),
               if (message.content.isNotEmpty) Text(message.content),
             ],
           ),
@@ -504,72 +388,5 @@ class const _ChatBubble({
         children: message.isMine ? [...chatContents.reversed] : chatContents,
       ),
     );
-  }
-}
-
-class const _Attachment({
-  required final Message message,
-  required final Future<String> url,
-}) extends StatelessWidget {
-  Future<void> _open(BuildContext context) async {
-    final opened = await url
-        .then((url) => launchUrl(Uri.parse(url), mode: .externalApplication))
-        .catchError((Object _) => false);
-    if (!opened && context.mounted) {
-      context.showErrorSnackBar(message: 'Could not open the file.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pixelSize = (_imageSize * MediaQuery.devicePixelRatioOf(context))
-        .round();
-    // The ink is painted on this transparent material, above the colored
-    // bubble instead of underneath it.
-    return Material(
-      type: .transparency,
-      child: InkWell(
-        onTap: () => _open(context),
-        child: message.hasImageAttachment
-            ? FutureBuilder(
-                future: url,
-                builder: (context, snapshot) => ClipRRect(
-                  borderRadius: .circular(4),
-                  child: SizedBox.square(
-                    dimension: _imageSize,
-                    child: switch (snapshot) {
-                      AsyncSnapshot(hasData: true, :final data?) => Image(
-                        image: CoverResizeImage(
-                          NetworkImage(data),
-                          width: pixelSize,
-                          height: pixelSize,
-                        ),
-                        fit: .cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const _BrokenImage(),
-                      ),
-                      AsyncSnapshot(hasError: true) => const _BrokenImage(),
-                      _ => preloader,
-                    },
-                  ),
-                ),
-              )
-            : Row(
-                mainAxisSize: .min,
-                spacing: 8,
-                children: [
-                  const Icon(Icons.insert_drive_file_outlined),
-                  Flexible(child: Text(message.attachmentName ?? 'File')),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-class const _BrokenImage() extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return const Center(child: Icon(Icons.broken_image_outlined, size: 48));
   }
 }

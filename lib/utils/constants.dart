@@ -7,11 +7,11 @@ final supabase = Supabase.instance.client;
 /// Name of the table holding user profiles
 const profilesTable = 'profiles';
 
-/// Name of the table holding chat messages
-const messagesTable = 'messages';
+/// Name of the table holding the AI chats of each user
+const chatsTable = 'chats';
 
-/// Name of the private storage bucket for message attachments
-const attachmentsBucket = 'attachments';
+/// Name of the table holding the messages within a chat
+const messagesTable = 'messages';
 
 /// Simple preloader inside a Center widget
 const preloader = Center(

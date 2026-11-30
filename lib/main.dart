@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:penpal/pages/chat_page.dart';
+import 'package:penpal/pages/chat_list_page.dart';
 import 'package:penpal/pages/register_page.dart';
 import 'package:penpal/pages/splash_page.dart';
 import 'package:penpal/utils/constants.dart';
@@ -32,7 +32,7 @@ class _PenpalAppState extends State<PenpalApp> {
     _authSubscription = supabase.auth.onAuthStateChange.listen((data) {
       final route = switch (data.event) {
         .initialSession when data.session == null => RegisterPage.route(),
-        .initialSession || .signedIn => ChatPage.route(),
+        .initialSession || .signedIn => ChatListPage.route(),
         .signedOut => RegisterPage.route(),
         _ => null,
       };
