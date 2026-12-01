@@ -50,3 +50,6 @@ pubspec.lock
 
 # Vibe local sync state (update-overview marker)
 .vibe/.overview-sync
+
+# Obsidian stuff for the "Planning" folder 
+/Planning/.obsidian
