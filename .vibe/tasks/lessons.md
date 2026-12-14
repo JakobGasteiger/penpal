@@ -13,3 +13,32 @@ project machinery. When an artifact is ambiguous (external absolute paths,
 unfamiliar service names), treat it as unexplained until verified — never
 pattern-match it into the project's architecture or intent. If the overview
 mentions such an artifact, label it explicitly as unrelated.
+
+## 2026-12 — Shell allowlist is not pure prefix matching; keep read-only calls bare and separate
+
+**What happened:** Compound commands were denied by the approval callback even
+when they looked allowlisted: variable assignments and `$(...)` (e.g.
+`last_seen=...`, `head=$(git rev-parse HEAD)`) never match the allowlist, and
+argument-level guardrails also deny some allowlisted prefixes (`cd ... && git
+rev-parse HEAD`, `git ls-files --others --exclude-standard`), while the bare
+forms of the same commands run unattended.
+
+**Rule:** see the Execution section of `.vibe/AGENTS.md` — read-only allowlisted
+commands run as separate bare calls; if a compound command is denied, retry as a
+single bare command before assuming it is not allowlisted.
+
+## 2026-12 — Skill git pipelines must be prompt-free: bare calls + hashing outside the shell
+
+**What happened:** The update-overview skill's change-detection step was a single
+compound bash command using `var=$(...)` assignments and `$(...)` substitutions
+to build its sha256 fingerprint. Every run triggered permission prompts, because
+those shell forms never match the allowlist no matter how allowlisted the inner
+commands are.
+
+**Rule:** Any multi-value git pipeline in a skill must be split into separate bare
+allowlisted commands (values like the base sha inlined as literals, one command
+per call). Aggregation and hashing — e.g. the overview-sync fingerprint — happen
+in `run_typescript` (pure computation) or via a scratchpad file plus one bare
+`sha256sum`, never via `$(...)`. Sidecar timestamps come from
+`new Date().toISOString()`, not `date -u`. This applies to all skills, not just
+update-overview.

@@ -8,6 +8,7 @@
 ## Execution
 
 - Never make changes or execute commands that aren#t read-only when the user only asked a question.
+- Keep read-only commands, which do not require user permission, in separate calls from other ones, so as to not cause the user unnecessary work. Within a call use bare allowlisted commands only: the shell already starts in the project root (no `cd` prefix), one command per call, no variable assignments or `$(...)` substitutions (inline literals instead). Argument-level guardrails can still deny allowlisted prefixes (e.g. `git rev-parse HEAD`, `git ls-files --others --exclude-standard` in a compound), so avoid those argument forms or expect a prompt
 - Use subagents liberally to keep the main context window clean: offload research, exploration, and parallel analysis, one task per subagent, run with relevant skills; for complex problems, throw more compute at it via subagents
 - When given a bug report, just fix it - point at logs, errors, failing tests and resolve them; zero context switching required from the user; go fix failing CI tests without being told how
 - Track progress in `.vibe/tasks/todo.md`: mark items complete as you go and give a high-level summary at each step
@@ -23,7 +24,7 @@
 ## Learning and Repo Hygiene
 
 - After ANY correction from the user, update `.vibe/tasks/lessons.md` with the pattern and write rules for yourself that prevent the same mistake; review lessons at session start for the relevant project; ruthlessly iterate until the mistake rate drops
-- Keep `.vibe/overview.md` in sync: after ANY major change (multi-file, architectural, new subsystems, workflow changes), call the `update-overview` skill; the user may also invoke it directly (`/update-overview`); it remembers what was already seen via the gitignored sidecar marker in `.vibe/.overview-sync`, so re-stamping never dirties the working tree; keep overview updates high-level - merge into existing sections, never duplicate what code comments already say
+- Keep `.vibe/overview.md` in sync: after ANY major change (multi-file, architectural, new subsystems, workflow changes), call the `update-overview` skill; the user may also invoke it directly (`/update-overview`); it remembers what was already seen via the gitignored sidecar marker in `.vibe/.overview-sync`, so re-stamping never dirties the working tree; keep overview updates high-level - merge into existing sections, never duplicate what code comments already say; run the skill's git steps as separate bare allowlisted calls, since its fingerprint pipeline uses `$(...)` and will always prompt
 
 ## Answer Format
 

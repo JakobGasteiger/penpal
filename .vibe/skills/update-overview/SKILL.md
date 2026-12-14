@@ -26,25 +26,28 @@ If there is no sidecar: stamp one at current HEAD (see step 4), report
 
 ## 2. Compute what is new since the marker
 
-From the repo root, run exactly:
+**Prompt-free rule (applies to this whole skill):** never use `$(...)` or
+variable assignments in bash calls — they always trigger permission prompts.
+Run each git command as a separate bare call with the `last_seen` sha inlined
+as a literal, and do all aggregation/hashing outside the shell:
 
-```bash
-head=$(git rev-parse HEAD)
-commits=$(git log --oneline "$last_seen"..HEAD)
-changes=$(git diff "$last_seen" -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync')
-status=$(git status --porcelain -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync')
-untracked=$(git ls-files --others --exclude-standard -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync')
-fingerprint=$( { echo "$head"; git diff "$last_seen" -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'; \
-  git status --porcelain -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'; \
-  for f in $untracked; do echo "== $f"; sha256sum "$f"; done; } | sha256sum | cut -d' ' -f1)
-```
+1. `git rev-parse HEAD` → `head`
+2. `git log --oneline <last_seen>..HEAD` → `commits`
+3. `git diff <last_seen> -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'` → `changes`
+4. `git status --porcelain -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'` → `status`
+5. `git ls-files --others --exclude-standard -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'` → `untracked`
 
-- If `$head` == `last_seen`, `$fingerprint` == marker fingerprint, and there is
-  no `$commits`: report "overview already up to date" and stop.
-- Otherwise the new material is: `$commits` (commit subjects), `$changes` (the
+Then compute the fingerprint in `run_typescript` (pure computation, no shell):
+concatenate `head`, the `changes` diff, the `status` output, and for each
+untracked file the line `== <path>` plus its sha256, and take the sha256 of the
+whole result.
+
+- If `head` == `last_seen`, `fingerprint` == marker fingerprint, and there is
+  no `commits`: report "overview already up to date" and stop.
+- Otherwise the new material is: `commits` (commit subjects), `changes` (the
   full diff vs the marker commit — this covers both commits made after the
-  marker and uncommitted working-tree changes), `$status`, and the contents of
-  the `$untracked` files (read those files; `git diff` does not show them).
+  marker and uncommitted working-tree changes), `status`, and the contents of
+  the `untracked` files (read those files; `git diff` does not show them).
 
 ## 3. Update the overview
 
@@ -75,14 +78,16 @@ Rules:
 
 ## 4. Re-stamp the marker
 
-Overwrite the sidecar `.vibe/.overview-sync` with a single line:
+Overwrite the sidecar `.vibe/.overview-sync` with `write_file` (a non-shell
+call, no prompt) as a single line:
 
 ```
-last_seen=$head fingerprint=$fingerprint at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+last_seen=<head> fingerprint=<fingerprint> at=<iso8601 utc>
 ```
 
-using the freshly computed `$head` and `$fingerprint`. The sidecar is gitignored,
-so re-stamping never dirties the working tree.
+using the freshly computed `head` and `fingerprint`, and a UTC timestamp from
+`new Date().toISOString()` inside `run_typescript` (never `date -u` in bash).
+The sidecar is gitignored, so re-stamping never dirties the working tree.
 
 ## 5. Report
 
