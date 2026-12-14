@@ -7,6 +7,7 @@
 
 ## Execution
 
+- Never make changes or execute commands that aren#t read-only when the user only asked a question.
 - Use subagents liberally to keep the main context window clean: offload research, exploration, and parallel analysis, one task per subagent, run with relevant skills; for complex problems, throw more compute at it via subagents
 - When given a bug report, just fix it - point at logs, errors, failing tests and resolve them; zero context switching required from the user; go fix failing CI tests without being told how
 - Track progress in `.vibe/tasks/todo.md`: mark items complete as you go and give a high-level summary at each step

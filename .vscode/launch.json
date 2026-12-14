@@ -2,8 +2,8 @@
   "version": "0.2.0",
   "configurations": [
     // Local Supabase backend from `supabase start` — API on port 54321 (see supabase/config.toml).
-    // The key below is the publishable key printed by `supabase status` / `supabase start`.
-    // If the CLI prints a different `sb_publishable_...` key, use that one. Never put production keys here.
+    // Keys come from .env (gitignored). If `supabase start` prints a different
+    // `sb_publishable_...` key, update .env. Never put production keys in .env.
     {
       "name": "penpal (local Supabase)",
       "request": "launch",
@@ -11,8 +11,18 @@
       "program": "lib/main.dart",
       "preLaunchTask": "supabase: start local stack",
       "args": [
-        "--dart-define=SUPABASE_URL=http://127.0.0.1:54321",
-        "--dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH"
+        "--dart-define-from-file=.env"
+      ]
+    },
+    // Real (hosted) Supabase instance — keys come from .env.production (gitignored).
+    // No preLaunchTask: does not start the local Docker stack.
+    {
+      "name": "penpal (production Supabase)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": [
+        "--dart-define-from-file=.env.production"
       ]
     }
   ]

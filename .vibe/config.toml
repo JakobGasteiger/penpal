@@ -1,0 +1,25 @@
+# Auto-approved shell commands for this project (Git Bash on Windows).
+# Setting allowlist REPLACES Vibe's built-in default allowlist, so the
+# default read-only commands are re-included below.
+#
+# Matching is prefix-based: "git log" also covers "git log --oneline",
+# but not "git commit". Guardrailed git options (--ext-diff, --output,
+# --textconv, ...) still prompt even when allowlisted.
+[tools.git_bash]
+allowlist = [
+    # built-in default read-only commands (re-included, see note above)
+    "cd", "echo", "whoami", "tree",
+    "basename", "cat", "comm", "cut", "date", "diff", "dirname", "du", "file",
+    "find", "fmt", "fold", "grep", "head", "join", "less", "ls", "md5sum",
+    "more", "nl", "od", "paste", "pwd", "readlink", "rg", "sha1sum",
+    "sha256sum", "shasum", "sort", "stat", "sum", "tac", "tail", "tr",
+    "uname", "uniq", "wc", "which",
+    # read-only git subcommands with no mutating flag variants
+    "git status", "git diff", "git log", "git show", "git blame",
+    "git ls-files", "git rev-parse", "git rev-list", "git shortlog",
+    "git describe", "git grep", "git cat-file", "git merge-base",
+    "git count-objects", "git for-each-ref", "git name-rev",
+    # subcommands that also have mutating forms: only safe flag variants
+    "git branch --list", "git tag --list", "git remote -v", "git remote show",
+    "git config --get", "git config --list", "git stash list",
+]
