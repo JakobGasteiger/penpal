@@ -28,3 +28,12 @@ allowlist = [
     "git branch --list", "git tag --list", "git remote -v", "git remote show",
     "git config --get", "git config --list", "git stash list",
 ]
+
+# Files written by the update-overview skill: allowlisted so writes to them
+# never trigger an approval prompt (allowlist match = always allowed, checked
+# before the default permission policy).
+[tools.write_file]
+allowlist = [".vibe/overview.md", ".vibe/.overview-sync"]
+
+[tools.edit]
+allowlist = [".vibe/overview.md", ".vibe/.overview-sync"]
