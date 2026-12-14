@@ -90,16 +90,20 @@ being on — the AI reply function is still to be written.
 
 ```bash
 supabase start                                    # local backend (Docker), then apply migrations
-flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
+flutter run --dart-define-from-file=.env           # or explicit --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
 flutter test                                      # unit tests for the fromMap models in test/models_test.dart
 ```
 
 Credentials come **only** from `--dart-define` (`String.fromEnvironment` in
-`main.dart`) — there is no `.env` and no fallback; missing flags initialize
-Supabase with empty strings and fail late at runtime. The VS Code launch
-config (`.vscode/launch.json`) supplies the local-dev flags; the JetBrains run
-config still does not. Note the modern
-`publishableKey` parameter (supabase_flutter 2.18), not the legacy `anonKey`.
+`main.dart`) — there is no code fallback; missing flags initialize Supabase
+with empty strings and fail late at runtime. In practice the keys live in the
+gitignored `.env` (local) / `.env.production` files and are passed via
+`--dart-define-from-file`, so they never appear in the repo. The VS Code launch
+configs (`.vscode/launch.json`) wire this up: the local one also runs
+`supabase start` as a pre-launch task (failing fast if Docker is down), the
+production one reads `.env.production`; the JetBrains run config still has
+none. Note the modern `publishableKey` parameter (supabase_flutter 2.18), not
+the legacy `anonKey`.
 
 ## Conventions worth knowing
 
@@ -140,5 +144,6 @@ config still does not. Note the modern
 | `supabase/` | CLI project: `config.toml`, one from-zero migration, no functions/seed |
 | `test/` | Unit tests for the fromMap models |
 | `android/ ios/ web/ linux/ macos/ windows/` | Stock Flutter platform scaffolding (see gotchas) |
-| `.vscode/` | `tasks.json` + `launch.json` (launch config with local Supabase `--dart-define`s) |
+| `Planning/` | Obsidian-managed notes (`TODO.md`); `/Planning/.obsidian` is gitignored |
+| `.vscode/` | `tasks.json` (incl. the `supabase: start local stack` pre-launch task) + `launch.json` (local and production configs using `--dart-define-from-file=.env*`) |
 | `.vibe/` | This overview + `AGENTS.md` (workflow rules, old version kept as `AGENTS_old.md`), `skills/` (e.g. `update-overview`), `tasks/` (todo/lessons); `.overview-sync` is the gitignored local sync marker |

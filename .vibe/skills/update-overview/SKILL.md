@@ -28,14 +28,16 @@ If there is no sidecar: stamp one at current HEAD (see step 4), report
 
 **Prompt-free rule (applies to this whole skill):** never use `$(...)` or
 variable assignments in bash calls — they always trigger permission prompts.
-Run each git command as a separate bare call with the `last_seen` sha inlined
-as a literal, and do all aggregation/hashing outside the shell:
+Also avoid the argument-level denylist even in bare form: `git rev-parse HEAD`
+and `git ls-files --others --exclude-standard` are always denied. Use the
+allowlisted equivalents below. Run each git command as a separate bare call
+with the `last_seen` sha inlined as a literal, and do all aggregation/hashing
+outside the shell:
 
-1. `git rev-parse HEAD` → `head`
+1. `git log -1 --format=%H` → `head`
 2. `git log --oneline <last_seen>..HEAD` → `commits`
 3. `git diff <last_seen> -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'` → `changes`
-4. `git status --porcelain -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'` → `status`
-5. `git ls-files --others --exclude-standard -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'` → `untracked`
+4. `git status --porcelain -- . ':(exclude).vibe/overview.md' ':(exclude).vibe/.overview-sync'` → `status`; the `??` lines of this output are the `untracked` files (no `ls-files` needed)
 
 Then compute the fingerprint in `run_typescript` (pure computation, no shell):
 concatenate `head`, the `changes` diff, the `status` output, and for each

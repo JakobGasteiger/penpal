@@ -24,8 +24,12 @@ rev-parse HEAD`, `git ls-files --others --exclude-standard`), while the bare
 forms of the same commands run unattended.
 
 **Rule:** see the Execution section of `.vibe/AGENTS.md` — read-only allowlisted
-commands run as separate bare calls; if a compound command is denied, retry as a
-single bare command before assuming it is not allowlisted.
+commands run as separate bare calls. If a command is denied, retry as a single
+bare command ONLY when neither the command nor its arguments are on the
+argument-level guardrail list; `git rev-parse HEAD` and `git ls-files --others
+--exclude-standard` prompt even bare — use `git log -1 --format=%H` and the
+`??` lines of `git status --porcelain` instead. `$(...)` and variable
+assignments always prompt, bare or not.
 
 ## 2026-12 — Skill git pipelines must be prompt-free: bare calls + hashing outside the shell
 

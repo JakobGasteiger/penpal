@@ -3,8 +3,13 @@
 # default read-only commands are re-included below.
 #
 # Matching is prefix-based: "git log" also covers "git log --oneline",
-# but not "git commit". Guardrailed git options (--ext-diff, --output,
-# --textconv, ...) still prompt even when allowlisted.
+# but not "git commit". Guardrails still prompt even for bare allowlisted
+# commands: specific argument forms (git rev-parse HEAD, git ls-files
+# --others --exclude-standard), guardrailed git options (--ext-diff,
+# --output, --textconv, ...), find -exec, any $(...) or variable assignment,
+# and any path outside the working directory. Safe equivalents:
+# git log -1 --format=%H for HEAD, ?? lines of git status --porcelain for
+# untracked files.
 [tools.git_bash]
 allowlist = [
     # built-in default read-only commands (re-included, see note above)
