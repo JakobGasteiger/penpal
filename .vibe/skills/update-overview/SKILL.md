@@ -30,7 +30,7 @@ If there is no sidecar: stamp one at current HEAD (see step 4), report
 variable assignments in bash calls — they always trigger permission prompts.
 Also avoid the argument-level denylist even in bare form: `git rev-parse HEAD`
 and `git ls-files --others --exclude-standard` are always denied. Use the
-allowlisted equivalents below. Run each git command as a separate bare call
+allowlisted equivalents below. Do all that possibly can be done to avoid a permission prompt for the user. Run each git command as a separate bare call
 with the `last_seen` sha inlined as a literal, and do all aggregation/hashing
 outside the shell:
 

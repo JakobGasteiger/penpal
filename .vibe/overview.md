@@ -146,4 +146,4 @@ the legacy `anonKey`.
 | `android/ ios/ web/ linux/ macos/ windows/` | Stock Flutter platform scaffolding (see gotchas) |
 | `Planning/` | Obsidian-managed notes (`TODO.md`); `/Planning/.obsidian` is gitignored |
 | `.vscode/` | `tasks.json` (incl. the `supabase: start local stack` pre-launch task) + `launch.json` (local and production configs using `--dart-define-from-file=.env*`) |
-| `.vibe/` | This overview + `AGENTS.md` (workflow rules, old version kept as `AGENTS_old.md`), `skills/` (e.g. `update-overview`), `tasks/` (todo/lessons); `.overview-sync` is the gitignored local sync marker |
+| `.vibe/` | This overview + `AGENTS.md` (workflow rules, old version kept as `AGENTS_old.md`), `config.toml` (shell allowlist; also allowlists `write_file`/`edit` on `overview.md` and `.overview-sync` so the update-overview skill runs prompt-free), `skills/` (e.g. `update-overview`), `tasks/` (todo/lessons); `.overview-sync` is the gitignored local sync marker |
