@@ -334,16 +334,34 @@ class _MessageBarState extends State<_MessageBar> {
     }
     _textController.clear();
     try {
-      await supabase.from(messagesTable).insert({
+
+      // insert the message into DB and save it
+      final inserted_msg = await supabase.from(messagesTable).insert({
         'chat_id': widget.chatId,
         'role': 'user',
         'profile_id': myUserId,
         'content': text,
-      });
+      })
+      .select('id')
+      .single();
+
+      // trigger the Edge Function for an AI response
+      await supabase.functions.invoke(
+        'ai-chat',
+        body: {'chat_id': widget.chatId, 'message_id': inserted_msg['id']},
+      );
     } on PostgrestException catch (error) {
       if (!mounted) return;
       context.showErrorSnackBar(message: error.message);
-    } catch (_) {
+    } on FunctionException catch (error) {
+      if (!mounted) return;
+      final details = error.details;
+      final message =
+          details is Map && details['error'] is String
+              ? details['error'] as String
+              : unexpectedErrorMessage;
+      context.showErrorSnackBar(message: message);
+    }catch (_) {
       if (!mounted) return;
       context.showErrorSnackBar(message: unexpectedErrorMessage);
     }
