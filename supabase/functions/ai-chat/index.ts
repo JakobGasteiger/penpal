@@ -5,20 +5,67 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
+import { error } from "node:console";
 
 // Matches the messages.content varchar(500) column
 const MAX_CONTENT_LENGTH = 500;
 // How many recent messages are loaded as conversation context
 const HISTORY_LIMIT = 20;
 
-// Placeholder for the Mistral reply. Swap this block for a call to
-// https://api.mistral.ai/v1/chat/completions with MISTRAL_API_KEY once ready.
-function placeholderReply(history: { role: string; content: string }[]): string {
-  const lastUserMessage = [...history].reverse().find((m) => m.role === "user");
-  return `Placeholder AI reply to: ${lastUserMessage?.content ?? ""}`.slice(
-    0,
-    MAX_CONTENT_LENGTH,
-  );
+// The LLM to be used for the chat replies
+const MISTRAL_REPLY_MODEL = "mistral-small-latest";
+// The system prompt for the chat replies
+// TODO improve, add proper language conformity and skill-matching
+const CHAT_REPLY_SYSTEM_PROMPT = "You are a friendly chatbot for language learning."
+                            + "Always reply in the same language as the users last message. "
+                            + "Match the users skill level in the spoken languagee - "
+                            + "if they're peaking very simple, keep your own language simple."
+
+// The in-language reply from the Mistral chatbot.
+async function mistralReply(
+  chat_history: { role: string; content: string }[],
+): Promise<string> {
+  const apiKey = Deno.env.get("MISTRAL_API_KEY");
+  if (!apiKey) {
+    console.error("MISTRAL_API_KEY is not set");
+    return "Placeholder: Mistral reply failed - no access";
+  }
+
+  // We need the system prompt to also be appended before the chat history
+  const messages = [
+    { role: "system", content: CHAT_REPLY_SYSTEM_PROMPT },
+    ...chat_history,
+  ];
+
+  try {
+    const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MISTRAL_REPLY_MODEL,
+        messages: messages.map((m) => ({ role: m.role, content: m.content })),
+        max_tokens: 300,
+      }),
+    });
+
+    if (!res.ok) {
+      console.error(`Mistral API error ${res.status}: ${await res.text()}`);
+      return "Placeholder: Mistral reply failed - API Error";
+    }
+
+    const data = await res.json();
+    const reply: string | undefined = data.choices?.[0]?.message?.content;
+    if (!reply) {
+      return "Placeholder: Mistral reply failed - Reply undefined";
+    }
+    return reply.slice(0, MAX_CONTENT_LENGTH);
+  } catch (err) {
+    console.error("Mistral request failed:", err);
+    return "Placeholder: Mistral reply failed - Error";
+  }
 }
 
 export default {
@@ -60,7 +107,7 @@ export default {
     if (historyError) throw historyError;
     const history = (historyRows ?? []).reverse();
 
-    const reply = placeholderReply(history);
+    const reply = await mistralReply(history);
 
     // ctx.supabaseAdmin bypasses RLS, which the schema requires for
     // assistant messages (clients may only insert role = 'user', and
