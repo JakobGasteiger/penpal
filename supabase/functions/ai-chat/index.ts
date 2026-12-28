@@ -5,7 +5,6 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
-import { error } from "node:console";
 
 // Matches the messages.content varchar(500) column
 const MAX_CONTENT_LENGTH = 500;
