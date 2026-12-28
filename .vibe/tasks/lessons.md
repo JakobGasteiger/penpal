@@ -46,3 +46,16 @@ in `run_typescript` (pure computation) or via a scratchpad file plus one bare
 `sha256sum`, never via `$(...)`. Sidecar timestamps come from
 `new Date().toISOString()`, not `date -u`. This applies to all skills, not just
 update-overview.
+
+## 2026-12 — Questions get answered only; material changes need explicit instructions
+
+**What happened:** The owner asked "how do I instantiate a new edge function?" —
+a question — and the agent ran `supabase functions new mistral-chat`, creating
+files in the repo unprompted, then explained how the permission model allowed it.
+The owner corrected: questions ONLY get answered; material changes happen only
+when given actual instructions.
+
+**Rule:** When the user asks a question, answer it and stop — do not create,
+edit, delete, or run anything with side effects. Act only on explicit
+instructions ("do it", "create X", "fix Y"). If it is ambiguous whether a
+message is an instruction or a question, ask before touching anything.

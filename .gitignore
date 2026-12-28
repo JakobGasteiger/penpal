@@ -52,4 +52,5 @@ pubspec.lock
 .vibe/.overview-sync
 
 # Obsidian stuff for the "Planning" folder 
-/Planning/.obsidian
+/Notes/.obsidian
+Notes/LocalTestingData
