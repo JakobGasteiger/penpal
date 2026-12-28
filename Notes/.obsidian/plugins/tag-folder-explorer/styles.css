@@ -1,0 +1,58 @@
+/*
+
+This CSS file will be included with your plugin, and
+available in the app when your plugin is enabled.
+
+If your plugin does not need CSS, delete this file.
+
+*/
+
+body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
+    display: none;
+}
+
+/* div {
+  border: 1px solid white;
+  padding: 1px;
+  margin: 1px;
+  box-sizing: border-box;
+} */
+
+/* div {
+  border: 1px solid white;
+} */
+
+
+.modal-input {
+  margin-bottom: 6px;
+  padding: 4px;
+  width: 80%;
+}
+
+.modal-button-container {
+  margin-top: 4px;
+  display: flex;
+  gap: 4px;
+}
+
+.modal-left-button {
+  padding: 4px 8px;
+  margin-right: auto;
+  margin-left: 15%;
+}
+
+.modal-right-button {
+  padding: 4px 8px;
+  margin-right: 15%;
+  margin-left: auto;
+}
+
+.setting-item-control-wide {
+  flex: 0 0 40%;
+}
+
+.setting-item-data-contents {
+  width: 100%;
+  min-height: 100px;
+  resize: vertical;
+}
