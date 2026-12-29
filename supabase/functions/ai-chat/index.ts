@@ -9,19 +9,21 @@ import { withSupabase } from "@supabase/server";
 // Matches the messages.content varchar(500) column
 const MAX_CONTENT_LENGTH = 500;
 // How many recent messages are loaded as conversation context
-const HISTORY_LIMIT = 20;
+export const HISTORY_LIMIT = 20;
 
 // The LLM to be used for the chat replies
 const MISTRAL_REPLY_MODEL = "mistral-small-latest";
+
 // The system prompt for the chat replies
 // TODO improve, add proper language conformity and skill-matching
-const CHAT_REPLY_SYSTEM_PROMPT = "You are a friendly chatbot for language learning."
-                            + "Always reply in the same language as the users last message. "
+// TODO move instructions to external file
+const CHAT_REPLY_SYSTEM_PROMPT = "You are a friendly chatbot for language learning. "
+                            + "The user will spealk to you fully in the language they're trying to learn. "
                             + "Match the users skill level in the spoken languagee - "
                             + "if they're peaking very simple, keep your own language simple."
 
 // The in-language reply from the Mistral chatbot.
-async function mistralReply(
+export async function mistralReply(
   chat_history: { role: string; content: string }[],
 ): Promise<string> {
   const apiKey = Deno.env.get("MISTRAL_API_KEY");

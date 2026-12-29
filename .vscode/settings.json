@@ -20,5 +20,7 @@
   ],
   "[typescript]": {
     "editor.defaultFormatter": "denoland.vscode-deno"
-  }
+  },
+  "files.autoSave": "afterDelay",
+  "dart.flutterHotReloadOnSave": "all",
 }

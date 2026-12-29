@@ -4,6 +4,7 @@
 - Write a detailed spec upfront to reduce ambiguity, and store the plan in `.vibe/tasks/todo.md` with checkable items
 - Check in before starting implementation
 - If something goes sideways, STOP and re-plan immediately - don't keep pushing
+- When you need to find something out or troubleshoot, your first avenue is always a web search to gather more information. Try multiple different approches, keywords, etc. Do not blindly experiment unless even repeated web search attempts yeild no relevant results.
 
 ## Execution
 

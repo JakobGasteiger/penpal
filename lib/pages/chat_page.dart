@@ -285,6 +285,11 @@ class _MessageBar extends StatefulWidget {
 
 class _MessageBarState extends State<_MessageBar> {
   final _textController = TextEditingController();
+  var _isCorrecting = false;
+
+  /// Whether the text field currently holds the corrected version, in which
+  /// case the button offers Send instead of Correct.
+  var _isCorrected = false;
 
   @override
   Widget build(BuildContext context) {
@@ -301,6 +306,9 @@ class _MessageBarState extends State<_MessageBar> {
                   maxLines: null,
                   autofocus: true,
                   controller: _textController,
+                  // Manual edits invalidate the applied correction, so the
+                  // button goes back to offering Correct.
+                  onChanged: (_) => setState(() => _isCorrected = false),
                   decoration: const InputDecoration(
                     hintText: 'Type a message',
                     border: .none,
@@ -310,8 +318,10 @@ class _MessageBarState extends State<_MessageBar> {
                 ),
               ),
               TextButton(
-                onPressed: () => _submitMessage(),
-                child: const Text('Send'),
+                onPressed: _isCorrecting
+                    ? null
+                    : () => _isCorrected ? _submitMessage() : _correctMessage(),
+                child: Text(_isCorrected ? 'Send' : 'Correct'),
               ),
             ],
           ),
@@ -326,6 +336,73 @@ class _MessageBarState extends State<_MessageBar> {
     super.dispose();
   }
 
+  /// Asks the ai-corrections edge function to correct the draft in the text
+  /// field and replaces the draft with the corrected version.
+  Future<void> _correctMessage() async {
+    final draft = _textController.text.trim();
+    if (draft.isEmpty || _isCorrecting) {
+      return;
+    }
+    setState(() => _isCorrecting = true);
+    try {
+      final response = await supabase.functions.invoke(
+        'ai-corrections',
+        body: {'chat_id': widget.chatId, 'draft': draft},
+      );
+      if (!mounted) return;
+      final data = response.data;
+      final correction =
+          data is Map && data['correction'] is String
+              ? data['correction'] as String
+              : null;
+      if (correction == null || correction.isEmpty) {
+        context.showErrorSnackBar(
+          message: '$unexpectedErrorMessage (response: $data)',
+        );
+        return;
+      }
+      _textController.text = correction;
+      _textController.selection = TextSelection.collapsed(
+        offset: correction.length,
+      );
+      // Programmatic changes do not fire onChanged, so flag it explicitly.
+      _isCorrected = true;
+    } on FunctionException catch (error) {
+      if (!mounted) return;
+      context.showErrorSnackBar(message: _functionErrorMessage(error));
+    } catch (error) {
+      if (!mounted) return;
+      context.showErrorSnackBar(message: '$unexpectedErrorMessage ($error)');
+    } finally {
+      if (mounted) {
+        setState(() => _isCorrecting = false);
+      }
+    }
+  }
+
+  /// Builds a readable message from a failed edge function call, including
+  /// the HTTP status and the response body the function returned.
+  String _functionErrorMessage(FunctionException error) {
+    final details = error.details;
+    String? detail;
+    if (details is Map) {
+      final value = details['error'] ?? details['message'];
+      if (value is String && value.isNotEmpty) {
+        detail = value;
+      }
+    } else if (details is String && details.isNotEmpty) {
+      detail = details;
+    } else if (details != null) {
+      detail = details.toString();
+    }
+    final status = error.status == 0 ? 'no response' : 'HTTP ${error.status}';
+    final reason =
+        error.reasonPhrase != null ? ' ${error.reasonPhrase}' : '';
+    return detail == null
+        ? '$unexpectedErrorMessage ($status$reason)'
+        : '$detail ($status$reason)';
+  }
+
   void _submitMessage() async {
     final text = _textController.text;
     final myUserId = supabase.auth.currentUser!.id;
@@ -333,6 +410,7 @@ class _MessageBarState extends State<_MessageBar> {
       return;
     }
     _textController.clear();
+    _isCorrected = false;
     try {
 
       // insert the message into DB and save it
@@ -355,15 +433,10 @@ class _MessageBarState extends State<_MessageBar> {
       context.showErrorSnackBar(message: error.message);
     } on FunctionException catch (error) {
       if (!mounted) return;
-      final details = error.details;
-      final message =
-          details is Map && details['error'] is String
-              ? details['error'] as String
-              : unexpectedErrorMessage;
-      context.showErrorSnackBar(message: message);
-    }catch (_) {
+      context.showErrorSnackBar(message: _functionErrorMessage(error));
+    } catch (error) {
       if (!mounted) return;
-      context.showErrorSnackBar(message: unexpectedErrorMessage);
+      context.showErrorSnackBar(message: '$unexpectedErrorMessage ($error)');
     }
   }
 }
